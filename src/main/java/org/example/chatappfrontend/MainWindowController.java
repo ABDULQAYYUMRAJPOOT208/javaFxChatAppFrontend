@@ -1,0 +1,471 @@
+package org.example.chatappfrontend;
+
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.fxml.Initializable;
+import javafx.scene.control.*;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.*;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
+import java.net.URL;
+import java.util.*;
+
+public class MainWindowController implements Initializable {
+
+    @FXML private ImageView myAvatarView;
+    @FXML private TextField searchField;
+    @FXML private Button allChatsBtn;
+    @FXML private Button groupsBtn;
+    @FXML private Button contactsBtn;
+    @FXML private ListView<ChatContact> chatListView;
+    @FXML private ListView<CallRecord> callListView;
+    @FXML private ImageView headerAvatarView;
+    @FXML private Label headerNameLabel;
+//    @FXML private Label headerStatusLabel;
+    @FXML private ScrollPane chatScrollPane;
+    @FXML private VBox messageContainer;
+    @FXML private TextField messageInput;
+
+    private final ObservableList<ChatContact> allContacts = FXCollections.observableArrayList();
+    private final Map<String, List<ChatMessage>> chatHistories = new HashMap<>();
+    private ChatContact activeContact;
+
+    public static class ChatContact {
+        String name;
+        String avatarPath;
+        String lastMessage;
+        boolean typing;
+        int unreadCount;
+        boolean pinned;
+        String lastTime;
+        String status; 
+        boolean isGroup;
+
+        public ChatContact(String name, String avatarPath, String lastMessage, boolean typing, 
+                           int unreadCount, boolean pinned, String lastTime, String status, boolean isGroup) {
+            this.name = name;
+            this.avatarPath = avatarPath;
+            this.lastMessage = lastMessage;
+            this.typing = typing;
+            this.unreadCount = unreadCount;
+            this.pinned = pinned;
+            this.lastTime = lastTime;
+            this.status = status;
+            this.isGroup = isGroup;
+        }
+    }
+
+    public static class CallRecord {
+        String name;
+        String avatarPath;
+        String subtext;
+        boolean isVideo;
+
+        public CallRecord(String name, String avatarPath, String subtext, boolean isVideo) {
+            this.name = name;
+            this.avatarPath = avatarPath;
+            this.subtext = subtext;
+            this.isVideo = isVideo;
+        }
+    }
+
+    public static class ChatMessage {
+        String text;
+        boolean sentByMe;
+        String time;
+
+        public ChatMessage(String text, boolean sentByMe, String time) {
+            this.text = text;
+            this.sentByMe = sentByMe;
+            this.time = time;
+        }
+    }
+
+    @Override
+    public void initialize(URL url, ResourceBundle resourceBundle) {
+        setupUserAvatar();
+        initializeMockData();
+        setupListViews();
+        setupFilters();
+
+        if (!allContacts.isEmpty()) {
+            chatListView.getSelectionModel().select(0);
+            selectContact(allContacts.getFirst());
+        }
+        chatListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                selectContact(newVal);
+            }
+        });
+    }
+
+    private void setupUserAvatar() {
+        try {
+            Image myAvatar = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/org/example/chatappfrontend/images/my_profile_avatar.png")));
+            myAvatarView.setImage(myAvatar);
+            Circle clip = new Circle(20, 20, 20);
+            myAvatarView.setClip(clip);
+        } catch (Exception e) {
+            System.err.println("Could not load user avatar: " + e.getMessage());
+        }
+    }
+
+    private void initializeMockData() {
+        allContacts.add(new ChatContact("Figma Teams", "/org/example/chatappfrontend/images/figma_teams_avatar.png", "Typing......", true, 2, true, "9:30 am", "Typing...", true));
+        allContacts.add(new ChatContact("Darshan Zalavadiya", "/org/example/chatappfrontend/images/darshan_avatar.png", "Good", false, 0, false, "10:15 am", "Online", false));
+        allContacts.add(new ChatContact("School App Client", "/org/example/chatappfrontend/images/school_app_avatar.png", "Good Work", false, 0, false, "Yesterday", "Offline", false));
+        allContacts.add(new ChatContact("UI/UX Teams", "/org/example/chatappfrontend/images/uiux_teams_avatar.png", "I have done my work 👍", false, 0, false, "Last Week", "Online", true));
+        List<ChatMessage> figmaHistory = new ArrayList<>();
+        figmaHistory.add(new ChatMessage("Hi teams, please review the latest updates.", false, "9:00 am"));
+        figmaHistory.add(new ChatMessage("Reviewing right now.", true, "9:10 am"));
+        chatHistories.put("Figma Teams", figmaHistory);
+
+        List<ChatMessage> darshanHistory = new ArrayList<>();
+        darshanHistory.add(new ChatMessage("Hello, Darshan", true, "9:15 am"));
+        darshanHistory.add(new ChatMessage("Hello", false, "9:16 am"));
+        darshanHistory.add(new ChatMessage("How are you", true, "9:17 am"));
+        darshanHistory.add(new ChatMessage("I am good", false, "9:18 am"));
+        darshanHistory.add(new ChatMessage("What about You", false, "9:18 am"));
+        darshanHistory.add(new ChatMessage("Same for this side", true, "9:20 am"));
+        darshanHistory.add(new ChatMessage("Good", false, "9:30 am"));
+        chatHistories.put("Darshan Zalavadiya", darshanHistory);
+
+        List<ChatMessage> schoolHistory = new ArrayList<>();
+        schoolHistory.add(new ChatMessage("Hi, we checked the app, it looks great.", false, "Yesterday"));
+        schoolHistory.add(new ChatMessage("Thanks! Any modifications needed?", true, "Yesterday"));
+        schoolHistory.add(new ChatMessage("Good Work", false, "Yesterday"));
+        chatHistories.put("School App Client", schoolHistory);
+
+        List<ChatMessage> uiuxHistory = new ArrayList<>();
+        uiuxHistory.add(new ChatMessage("Design files have been updated.", false, "Last Week"));
+        uiuxHistory.add(new ChatMessage("Perfect, I will implement it like that.", true, "Last Week"));
+        uiuxHistory.add(new ChatMessage("I have done my work 👍", false, "Last Week"));
+        chatHistories.put("UI/UX Teams", uiuxHistory);
+
+    }
+
+    private void setupListViews() {
+        chatListView.setItems(allContacts);
+        chatListView.setCellFactory(param -> new ChatCell());
+
+    }
+
+    private void setupFilters() {
+        allChatsBtn.getStyleClass().add("tab-btn");
+        groupsBtn.getStyleClass().add("tab-btn");
+        contactsBtn.getStyleClass().add("tab-btn");
+
+        allChatsBtn.setOnAction(e -> {
+            chatListView.setItems(allContacts);
+            setActiveTab(allChatsBtn);
+        });
+
+        groupsBtn.setOnAction(e -> {
+            ObservableList<ChatContact> groups = FXCollections.observableArrayList();
+            for (ChatContact c : allContacts) {
+                if (c.isGroup) groups.add(c);
+            }
+            chatListView.setItems(groups);
+            setActiveTab(groupsBtn);
+        });
+
+        contactsBtn.setOnAction(e -> {
+            ObservableList<ChatContact> contacts = FXCollections.observableArrayList();
+            for (ChatContact c : allContacts) {
+                if (!c.isGroup) contacts.add(c);
+            }
+            chatListView.setItems(contacts);
+            setActiveTab(contactsBtn);
+        });
+
+        allChatsBtn.setStyle("-fx-background-color: #ffffff; -fx-text-fill: #121212;");
+
+        searchField.textProperty().addListener((observable, oldValue, newValue) -> {
+            if (newValue == null || newValue.isEmpty()) {
+                chatListView.setItems(allContacts);
+            } else {
+                ObservableList<ChatContact> filtered = FXCollections.observableArrayList();
+                for (ChatContact c : allContacts) {
+                    if (c.name.toLowerCase().contains(newValue.toLowerCase())) {
+                        filtered.add(c);
+                    }
+                }
+                chatListView.setItems(filtered);
+            }
+        });
+    }
+
+    private void setActiveTab(Button activeBtn) {
+        allChatsBtn.setStyle("");
+        groupsBtn.setStyle("");
+        contactsBtn.setStyle("");
+        activeBtn.setStyle("-fx-background-color: #ffffff; -fx-text-fill: #121212;");
+    }
+
+    private void selectContact(ChatContact contact) {
+        this.activeContact = contact;
+
+        contact.unreadCount = 0;
+        chatListView.refresh();
+
+        headerNameLabel.setText(contact.name);
+//        headerStatusLabel.setText(contact.status);
+//        if (contact.status.equals("Online")) {
+//            headerStatusLabel.setStyle("-fx-text-fill: #00e676;");
+//        } else if (contact.status.equals("Offline")) {
+//            headerStatusLabel.setStyle("-fx-text-fill: #8e8e8e;");
+//        } else {
+//            headerStatusLabel.setStyle("-fx-text-fill: #00e676; -fx-font-weight: bold;");
+//        }
+
+        try {
+            Image headerAvatar = new Image(getClass().getResourceAsStream(contact.avatarPath));
+            headerAvatarView.setImage(headerAvatar);
+            Circle clip = new Circle(20, 20, 20);
+            headerAvatarView.setClip(clip);
+        } catch (Exception e) {
+            System.err.println("Could not load header avatar: " + e.getMessage());
+        }
+
+        messageContainer.getChildren().clear();
+
+        HBox dateBadgeRow = new HBox();
+        dateBadgeRow.getStyleClass().add("date-badge-container");
+        Label dateBadge = new Label("Today, 9:30 am");
+        dateBadge.getStyleClass().add("date-badge");
+        dateBadgeRow.getChildren().add(dateBadge);
+        messageContainer.getChildren().add(dateBadgeRow);
+
+        List<ChatMessage> history = chatHistories.computeIfAbsent(contact.name, k -> new ArrayList<>());
+        for (ChatMessage msg : history) {
+            messageContainer.getChildren().add(createMessageRow(msg, contact.avatarPath));
+        }
+        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+    }
+
+    private HBox createMessageRow(ChatMessage msg, String avatarPath) {
+        HBox row = new HBox();
+        
+        if (msg.sentByMe) {
+            row.getStyleClass().add("message-row-right");
+            
+            VBox bubble = new VBox();
+            bubble.getStyleClass().add("bubble-sent");
+            Label text = new Label(msg.text);
+            text.getStyleClass().add("bubble-sent-text");
+            text.setWrapText(true);
+            bubble.getChildren().add(text);
+            
+            row.getChildren().add(bubble);
+        } else {
+            row.getStyleClass().add("message-row-left");
+            
+            ImageView msgAvatar = new ImageView();
+            msgAvatar.setFitWidth(32);
+            msgAvatar.setFitHeight(32);
+            Circle clip = new Circle(16, 16, 16);
+            msgAvatar.setClip(clip);
+            try {
+                msgAvatar.setImage(new Image(getClass().getResourceAsStream(avatarPath)));
+            } catch (Exception e) {
+            }
+            
+            VBox bubble = new VBox();
+            bubble.getStyleClass().add("bubble-received");
+            Label text = new Label(msg.text);
+            text.getStyleClass().add("bubble-received-text");
+            text.setWrapText(true);
+            bubble.getChildren().add(text);
+            
+            row.getChildren().addAll(msgAvatar, bubble);
+        }
+        return row;
+    }
+
+    @FXML
+    private void handleSendMessage() {
+        String text = messageInput.getText();
+        if (text == null || text.trim().isEmpty() || activeContact == null) {
+            return;
+        }
+
+        text = text.trim();
+        messageInput.clear();
+
+        ChatMessage newMsg = new ChatMessage(text, true, "Now");
+        
+        List<ChatMessage> history = chatHistories.computeIfAbsent(activeContact.name, k -> new ArrayList<>());
+        history.add(newMsg);
+
+        activeContact.lastMessage = text;
+        activeContact.typing = false;
+        chatListView.refresh();
+
+        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
+        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+    }
+
+    private class ChatCell extends ListCell<ChatContact> {
+        private final HBox container = new HBox();
+        private final ImageView avatar = new ImageView();
+        private final VBox textContainer = new VBox();
+        private final Label nameLabel = new Label();
+        private final Label msgLabel = new Label();
+        private final VBox rightContainer = new VBox();
+        private final Label timeLabel = new Label();
+        private final Label badgeLabel = new Label();
+        private final SVGPath pinIcon = new SVGPath();
+
+        public ChatCell() {
+            container.getStyleClass().add("cell-container");
+            nameLabel.getStyleClass().add("cell-name");
+            msgLabel.getStyleClass().add("cell-msg");
+            timeLabel.getStyleClass().add("cell-msg");
+            badgeLabel.getStyleClass().add("badge");
+            
+            pinIcon.setContent("M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z");
+            pinIcon.getStyleClass().add("svg-icon");
+            pinIcon.setStyle("-fx-fill: #00e676;");
+            pinIcon.setScaleX(0.7);
+            pinIcon.setScaleY(0.7);
+
+            avatar.setFitWidth(40);
+            avatar.setFitHeight(40);
+            Circle clip = new Circle(20, 20, 20);
+            avatar.setClip(clip);
+
+            textContainer.getChildren().addAll(nameLabel, msgLabel);
+            textContainer.getStyleClass().add("cell-text-container");
+            HBox.setHgrow(textContainer, Priority.ALWAYS);
+
+            rightContainer.setStyle("-fx-alignment: center-right; -fx-spacing: 5px;");
+
+            container.getChildren().addAll(avatar, textContainer, rightContainer);
+        }
+
+        @Override
+        protected void updateItem(ChatContact item, boolean empty) {
+            super.updateItem(item, empty);
+            
+            container.getStyleClass().remove("cell-container-selected");
+
+            if (empty || item == null) {
+                setGraphic(null);
+            } else {
+                nameLabel.setText(item.name);
+                
+                if (item.typing) {
+                    msgLabel.setText("Typing......");
+                    if (!msgLabel.getStyleClass().contains("cell-msg-typing")) {
+                        msgLabel.getStyleClass().add("cell-msg-typing");
+                    }
+                } else {
+                    msgLabel.setText(item.lastMessage);
+                    msgLabel.getStyleClass().remove("cell-msg-typing");
+                }
+
+                try {
+                    avatar.setImage(new Image(getClass().getResourceAsStream(item.avatarPath)));
+                } catch (Exception e) {
+                }
+
+                if (isSelected()) {
+                    container.getStyleClass().add("cell-container-selected");
+                }
+
+                rightContainer.getChildren().clear();
+
+                HBox topRow = new HBox();
+                topRow.setStyle("-fx-alignment: center-right; -fx-spacing: 5px;");
+                
+                if (item.pinned) {
+                    topRow.getChildren().add(pinIcon);
+                }
+                
+                timeLabel.setText(item.lastTime);
+                topRow.getChildren().add(timeLabel);
+                
+                rightContainer.getChildren().add(topRow);
+
+                if (item.unreadCount > 0) {
+                    badgeLabel.setText(String.valueOf(item.unreadCount));
+                    rightContainer.getChildren().add(badgeLabel);
+                }
+
+                setGraphic(container);
+            }
+        }
+    }
+
+    private class CallCell extends ListCell<CallRecord> {
+        private final HBox container = new HBox();
+        private final ImageView avatar = new ImageView();
+        private final VBox textContainer = new VBox();
+        private final Label nameLabel = new Label();
+        private final Label subLabel = new Label();
+        private final HBox actionsContainer = new HBox();
+        private final Button videoBtn = new Button();
+        private final Button audioBtn = new Button();
+
+        public CallCell() {
+            container.getStyleClass().add("cell-container");
+            nameLabel.getStyleClass().add("cell-name");
+            subLabel.getStyleClass().add("cell-msg");
+
+            avatar.setFitWidth(36);
+            avatar.setFitHeight(36);
+            Circle clip = new Circle(18, 18, 18);
+            avatar.setClip(clip);
+
+            textContainer.getChildren().addAll(nameLabel, subLabel);
+            textContainer.getStyleClass().add("cell-text-container");
+            HBox.setHgrow(textContainer, Priority.ALWAYS);
+
+            videoBtn.getStyleClass().add("call-cell-btn");
+            SVGPath videoIcon = new SVGPath();
+            videoIcon.setContent("M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z");
+            videoIcon.getStyleClass().add("svg-icon");
+            videoBtn.setGraphic(videoIcon);
+
+            audioBtn.getStyleClass().add("call-cell-btn");
+            SVGPath audioIcon = new SVGPath();
+            audioIcon.setContent("M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-2.2 2.2c-2.83-1.44-5.15-3.75-6.59-6.59l2.2-2.21c.28-.26.36-.65.25-1C8.79 6.42 8.58 5.22 8.58 4c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1 0 9.39 7.61 17 17 17 .55 0 1-.45 1-1v-3.62c0-.55-.45-1-1-1z");
+            audioIcon.getStyleClass().add("svg-icon");
+            audioBtn.setGraphic(audioIcon);
+
+            actionsContainer.getChildren().addAll(videoBtn, audioBtn);
+            actionsContainer.setStyle("-fx-spacing: 5px; -fx-alignment: center-right;");
+
+            container.getChildren().addAll(avatar, textContainer, actionsContainer);
+        }
+
+        @Override
+        protected void updateItem(CallRecord item, boolean empty) {
+            super.updateItem(item, empty);
+            if (empty || item == null) {
+                setGraphic(null);
+            } else {
+                nameLabel.setText(item.name);
+                subLabel.setText(item.subtext);
+                
+                if (item.subtext.contains("Talking")) {
+                    if (!subLabel.getStyleClass().contains("cell-msg-typing")) {
+                        subLabel.getStyleClass().add("cell-msg-typing");
+                    }
+                } else {
+                    subLabel.getStyleClass().remove("cell-msg-typing");
+                }
+
+                try {
+                    avatar.setImage(new Image(getClass().getResourceAsStream(item.avatarPath)));
+                } catch (Exception e) {
+                }
+                setGraphic(container);
+            }
+        }
+    }
+}
