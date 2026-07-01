@@ -67,7 +67,7 @@ public class SignInController implements Initializable {
                     try {
                         System.out.println("Raw Response: " + response);
 
-                        // 1. Parse JSON fields manually (no external library needed)
+                        // 1. Parse JSON fields manually
                         String token   = extractJsonString(response, "token");
                         String message = extractJsonString(response, "message");
                         int    id      = extractJsonInt(response, "id");
@@ -75,12 +75,12 @@ public class SignInController implements Initializable {
                         // 2. Validate Token Presence
                         if (token == null || token.isEmpty()) {
                             Platform.runLater(() ->
-                                    Utils.showAlert("Error", "Authentication Failed", "No valid access token received.")
+                                    Utils.showAlert("Error", "Authentication Failed", "User not Found")
                             );
                             return;
                         }
 
-                        // 3. Keep the token for your application context (or your UserSession utility)
+                        // 3. Keep the token for your application context if needed
                         // org.example.chatappfrontend.utils.UserSession.startSession(id, token);
 
                         // 4. Safely transition scenes on the UI thread
@@ -89,9 +89,17 @@ public class SignInController implements Initializable {
                                 // Extract current active window stage from a UI node
                                 Stage currentStage = (Stage) emailTxt.getScene().getWindow();
 
-                                Parent mainRoot = FXMLLoader.load(getClass().getResource("main-window.fxml"));
-                                Scene mainScene = new Scene(mainRoot);
+                                // FIX: Instantiate the loader explicitly to get the controller
+                                FXMLLoader loader = new FXMLLoader(getClass().getResource("main-window.fxml"));
+                                Parent mainRoot = loader.load();
 
+                                // FIX: Extract the controller directly from the loader
+                                MainWindowController mainWindowController = loader.getController();
+
+                                // PASS DATA: Pass the parsed values to your controller
+                                mainWindowController.initData(id, token, message);
+
+                                Scene mainScene = new Scene(mainRoot);
                                 currentStage.setScene(mainScene);
                                 currentStage.centerOnScreen();
                                 currentStage.show();

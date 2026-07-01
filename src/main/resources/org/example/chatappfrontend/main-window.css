@@ -381,3 +381,132 @@
 .svg-icon {
     -fx-fill: #a0a0a0;
 }
+
+/* ══════════════════════════════════════════════
+   Friend Requests Screen
+   ══════════════════════════════════════════════ */
+
+.fr-card {
+    -fx-background-color: #1e1d1d;
+    -fx-background-radius: 16px;
+    -fx-padding: 20px 22px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.35), 10, 0, 0, 2);
+}
+
+.fr-section-title {
+    -fx-text-fill: #c0c0c0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.fr-send-btn {
+    -fx-background-color: #00e676;
+    -fx-text-fill: #121212;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-background-radius: 20px;
+    -fx-padding: 9px 18px;
+    -fx-cursor: hand;
+    -fx-content-display: left;
+    -fx-graphic-text-gap: 6px;
+}
+.fr-send-btn:hover {
+    -fx-background-color: #00c853;
+}
+
+.fr-status-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.fr-divider-label {
+    -fx-text-fill: #4e4e4e;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 1px;
+}
+
+/* Individual friend request row card */
+.fr-row-card {
+    -fx-background-color: #252424;
+    -fx-background-radius: 14px;
+    -fx-padding: 12px 14px;
+    -fx-spacing: 12px;
+    -fx-alignment: center-left;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.2), 6, 0, 0, 1);
+}
+.fr-row-card:hover {
+    -fx-background-color: #2d2c2c;
+}
+
+.fr-avatar-circle {
+    -fx-background-radius: 50%;
+    -fx-min-width: 44px;
+    -fx-min-height: 44px;
+    -fx-max-width: 44px;
+    -fx-max-height: 44px;
+    -fx-alignment: center;
+    -fx-font-weight: bold;
+    -fx-font-size: 16px;
+    -fx-text-fill: #ffffff;
+}
+
+.fr-user-name {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+
+.fr-user-sub {
+    -fx-text-fill: #8e8e8e;
+    -fx-font-size: 11px;
+}
+
+/* Accept button */
+.fr-accept-btn {
+    -fx-background-color: #00e676;
+    -fx-text-fill: #121212;
+    -fx-font-weight: bold;
+    -fx-font-size: 11px;
+    -fx-background-radius: 20px;
+    -fx-padding: 6px 14px;
+    -fx-cursor: hand;
+}
+.fr-accept-btn:hover {
+    -fx-background-color: #00c853;
+}
+
+/* Decline / Cancel button */
+.fr-decline-btn {
+    -fx-background-color: #2d2c2c;
+    -fx-text-fill: #ff5252;
+    -fx-font-weight: bold;
+    -fx-font-size: 11px;
+    -fx-background-radius: 20px;
+    -fx-padding: 6px 14px;
+    -fx-cursor: hand;
+    -fx-border-color: #ff5252;
+    -fx-border-radius: 20px;
+    -fx-border-width: 1px;
+}
+.fr-decline-btn:hover {
+    -fx-background-color: #3a2222;
+}
+
+/* Pending badge on sent requests */
+.fr-pending-badge {
+    -fx-background-color: #333333;
+    -fx-text-fill: #f0a500;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10px;
+    -fx-padding: 4px 10px;
+}
+
+/* Empty state label */
+.fr-empty-label {
+    -fx-text-fill: #4e4e4e;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+}

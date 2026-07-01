@@ -10,4 +10,5 @@ module org.example.chatappfrontend {
 
     opens org.example.chatappfrontend to javafx.fxml;
     exports org.example.chatappfrontend;
+    exports org.example.chatappfrontend.dto;
 }

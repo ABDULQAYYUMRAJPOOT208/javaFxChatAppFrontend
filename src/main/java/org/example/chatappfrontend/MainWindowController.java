@@ -3,19 +3,28 @@ package org.example.chatappfrontend;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
+import javafx.stage.Stage;
+
+import java.io.IOException;
 import java.net.URL;
 import java.util.*;
 
 public class MainWindowController implements Initializable {
 
+    private int userId;
+    private String userToken;
     @FXML private ImageView myAvatarView;
     @FXML private TextField searchField;
     @FXML private Button allChatsBtn;
@@ -29,6 +38,7 @@ public class MainWindowController implements Initializable {
     @FXML private ScrollPane chatScrollPane;
     @FXML private VBox messageContainer;
     @FXML private TextField messageInput;
+    @FXML private Button btnFriendNav;
 
     private final ObservableList<ChatContact> allContacts = FXCollections.observableArrayList();
     private final Map<String, List<ChatMessage>> chatHistories = new HashMap<>();
@@ -85,6 +95,17 @@ public class MainWindowController implements Initializable {
         }
     }
 
+
+    public void initData(String token) {
+        this.userToken = token;
+    }
+    public void initData(Integer id, String token, String message) {
+        this.userId = id;
+        this.userToken = token;
+
+        System.out.println("Main window loaded for user ID: " + id);
+    }
+
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
         setupUserAvatar();
@@ -102,7 +123,16 @@ public class MainWindowController implements Initializable {
             }
         });
     }
-
+    @FXML
+    private void toFriendsScreens(ActionEvent event) throws IOException {
+        Stage currentStage = (Stage) (btnFriendNav.getScene().getWindow());
+        FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource("friend-requests.fxml"));
+        Parent root = fxmlLoader.load();
+        FriendRequestsController friendRequestsController = fxmlLoader.getController();
+        friendRequestsController.initData( userToken);
+        currentStage.setScene(new Scene(root));
+        currentStage.show();
+    }
     private void setupUserAvatar() {
         try {
             Image myAvatar = new Image(Objects.requireNonNull(getClass().getResourceAsStream("/org/example/chatappfrontend/images/my_profile_avatar.png")));
@@ -468,4 +498,5 @@ public class MainWindowController implements Initializable {
             }
         }
     }
+
 }
