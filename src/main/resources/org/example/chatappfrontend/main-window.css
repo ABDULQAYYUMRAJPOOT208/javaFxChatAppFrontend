@@ -149,9 +149,14 @@
 
 /* ListViews and Cells */
 .custom-list-view {
-    -fx-background-color: transparent;
+    -fx-background-color: #0b0f0d;
+    -fx-control-inner-background: #0b0f0d;
     -fx-background-insets: 0;
     -fx-padding: 0;
+}
+
+.custom-list-view .scroll-pane .viewport {
+    -fx-background-color: transparent;
 }
 
 .custom-list-cell {

@@ -72,6 +72,8 @@
                   <Button fx:id="allChatsBtn" mnemonicParsing="false" styleClass="tab-btn" text="All Chats" />
                   <Button fx:id="groupsBtn" mnemonicParsing="false" styleClass="tab-btn" text="Groups" />
                   <Button fx:id="contactsBtn" mnemonicParsing="false" styleClass="tab-btn" text="Contacts" />
+                  <Region HBox.hgrow="ALWAYS" />
+                  <Button fx:id="createGroupBtn" mnemonicParsing="false" onAction="#showCreateGroupDialog" styleClass="tab-btn" text="+ New Group" />
                </children>
             </HBox>
             

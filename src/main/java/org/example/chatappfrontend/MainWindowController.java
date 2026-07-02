@@ -7,6 +7,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
@@ -35,11 +36,11 @@ public class MainWindowController implements Initializable {
     @FXML private Button allChatsBtn;
     @FXML private Button groupsBtn;
     @FXML private Button contactsBtn;
+    @FXML private Button createGroupBtn;
     @FXML private ListView<ChatContact> chatListView;
     @FXML private ListView<CallRecord> callListView;
     @FXML private ImageView headerAvatarView;
     @FXML private Label headerNameLabel;
-//    @FXML private Label headerStatusLabel;
     @FXML private ScrollPane chatScrollPane;
     @FXML private VBox messageContainer;
     @FXML private TextField messageInput;
@@ -109,16 +110,24 @@ public class MainWindowController implements Initializable {
         this.userToken = token;
         loadRealConversations();
     }
-    public void initData(Integer id, String token, String message) {
+
+    public void initData(int id, String token) {
         this.userId = id;
         this.userToken = token;
+        loadRealConversations();
+    }
 
-        System.out.println("Main window loaded for user ID: " + id);
+    public void initData(Integer id, String token, String message) {
+        this.userId = id != null ? id : this.userId;
+        this.userToken = token;
+
+        System.out.println("Main window loaded for user ID: " + this.userId);
         loadRealConversations();
     }
 
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
+        Main.registerChatController(this);
         setupUserAvatar();
         setupListViews();
         setupFilters();
@@ -131,11 +140,12 @@ public class MainWindowController implements Initializable {
     }
     @FXML
     private void toFriendsScreens(ActionEvent event) throws IOException {
+        Main.registerChatController(null);
         Stage currentStage = (Stage) (btnFriendNav.getScene().getWindow());
         FXMLLoader fxmlLoader = new FXMLLoader(getClass().getResource("friend-requests.fxml"));
         Parent root = fxmlLoader.load();
         FriendRequestsController friendRequestsController = fxmlLoader.getController();
-        friendRequestsController.initData( userToken);
+        friendRequestsController.initData(userToken, userId);
         currentStage.setScene(new Scene(root));
         currentStage.show();
     }
@@ -351,7 +361,7 @@ public class MainWindowController implements Initializable {
                 }
             }
         } catch (Exception e) {
-            // ignore
+            e.printStackTrace();
         }
         return tsStr != null ? tsStr : "";
     }
@@ -375,6 +385,114 @@ public class MainWindowController implements Initializable {
 
         messageContainer.getChildren().clear();
         loadMessages(contact.conversationId, contact.avatarPath);
+    }
+
+    public void handleIncomingSocketMessage(String payload) {
+        try {
+            org.example.chatappfrontend.dto.MessageDto incoming = objectMapper.readValue(payload, org.example.chatappfrontend.dto.MessageDto.class);
+            if (incoming == null) {
+                return;
+            }
+
+            if (activeContact != null && incoming.getConversationId() == activeContact.conversationId) {
+                ChatMessage chatMsg = new ChatMessage(incoming.getContent(), false, "Now");
+                messageContainer.getChildren().add(createMessageRow(chatMsg, activeContact.avatarPath));
+                Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+            }
+
+            for (ChatContact contact : allContacts) {
+                if (contact.conversationId == incoming.getConversationId()) {
+                    contact.lastMessage = incoming.getContent();
+                    contact.lastTime = "Now";
+                    if (activeContact == null || activeContact.conversationId != incoming.getConversationId()) {
+                        contact.unreadCount += 1;
+                    }
+                    break;
+                }
+            }
+            chatListView.refresh();
+        } catch (Exception e) {
+            System.err.println("Failed to process incoming socket message: " + e.getMessage());
+        }
+    }
+
+    @FXML
+    private void showCreateGroupDialog(javafx.event.ActionEvent event) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Create Group");
+        dialog.setHeaderText("Create a new group chat");
+        dialog.initOwner(createGroupBtn.getScene().getWindow());
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new Insets(20, 20, 10, 10));
+
+        TextField groupNameField = new TextField();
+        groupNameField.setPromptText("Group name");
+
+        TextArea memberEmailsArea = new TextArea();
+        memberEmailsArea.setPromptText("Enter participant emails separated by commas");
+        memberEmailsArea.setPrefRowCount(4);
+
+        grid.add(new Label("Group name:"), 0, 0);
+        grid.add(groupNameField, 1, 0);
+        grid.add(new Label("Participants:"), 0, 1);
+        grid.add(memberEmailsArea, 1, 1);
+
+        dialog.getDialogPane().setContent(grid);
+
+        Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.setDisable(true);
+
+        Runnable validateForm = () -> {
+            boolean disabled = groupNameField.getText() == null || groupNameField.getText().isBlank()
+                    || memberEmailsArea.getText() == null || memberEmailsArea.getText().isBlank();
+            okButton.setDisable(disabled);
+        };
+
+        groupNameField.textProperty().addListener((obs, oldVal, newVal) -> validateForm.run());
+        memberEmailsArea.textProperty().addListener((obs, oldVal, newVal) -> validateForm.run());
+
+        Optional<ButtonType> result = dialog.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.OK) {
+            String groupName = groupNameField.getText().trim();
+            List<String> participantEmails = new ArrayList<>();
+            for (String rawEmail : memberEmailsArea.getText().split(",")) {
+                String email = rawEmail.trim();
+                if (!email.isEmpty()) {
+                    participantEmails.add(email);
+                }
+            }
+            if (participantEmails.isEmpty()) {
+                Utils.showAlert("Create Group", "Validation Error", "Please enter at least one participant email.");
+                return;
+            }
+
+            try {
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("groupName", groupName);
+                payload.put("participantEmails", participantEmails);
+                String body = objectMapper.writeValueAsString(payload);
+                MakeApiCall.post("http://localhost:8080/conversations/create-group", body, new ApiCallback() {
+                    @Override
+                    public void onSuccess(String response) {
+                        Platform.runLater(() -> {
+                            Utils.showAlert("Group Created", "Success", "Group chat created successfully.");
+                            loadRealConversations();
+                        });
+                    }
+
+                    @Override
+                    public void onFailure(Throwable t) {
+                        Platform.runLater(() -> Utils.showAlert("Group Creation Failed", "Error", t.getMessage()));
+                    }
+                }, userToken);
+            } catch (Exception e) {
+                Platform.runLater(() -> Utils.showAlert("Group Creation Failed", "Error", e.getMessage()));
+            }
+        }
     }
 
     private HBox createMessageRow(ChatMessage msg, String avatarPath) {
@@ -427,48 +545,24 @@ public class MainWindowController implements Initializable {
         messageInput.clear();
 
         final String msgText = text;
-//        String url = "http://localhost:8080/messages/send";
         String body = "{" +
                 "\"senderId\":" + userId + "," +
                 "\"conversationId\":" + activeContact.conversationId + ",\"content\":\"" + text.replace("\"", "\\\"") + "\"}";
-        try(PrintWriter out = new PrintWriter(Main.socket.getOutputStream())) {
-            out.println(body);
+        try {
+            Main.sendSocketMessage(body);
             Platform.runLater(() -> {
-                        ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
-                        activeContact.lastMessage = msgText;
-                        activeContact.typing = false;
-                        chatListView.refresh();
+                ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
+                activeContact.lastMessage = msgText;
+                activeContact.typing = false;
+                chatListView.refresh();
 
-                        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
-                        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
-                    });
-        }catch (IOException ioException)
-        {
+                messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
+                Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+            });
+        } catch (Exception ioException) {
             Utils.showAlert("Error", "Socket Error", "Could not send message");
         }
-//        try {
-//            MakeApiCall.post(url, body, new ApiCallback() {
-//                @Override
-//                public void onSuccess(String response) {
-//                    Platform.runLater(() -> {
-//                        ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
-//                        activeContact.lastMessage = msgText;
-//                        activeContact.typing = false;
-//                        chatListView.refresh();
-//
-//                        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
-//                        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
-//                    });
-//                }
-//
-//                @Override
-//                public void onFailure(Throwable t) {
-//                    System.err.println("Failed to send message: " + t.getMessage());
-//                }
-//            }, userToken);
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
+
     }
 
     private class ChatCell extends ListCell<ChatContact> {

@@ -126,17 +126,15 @@ public class MakeApiCall {
             protected String call() throws Exception {
                 HttpClient httpClient = HttpClient.newHttpClient();
 
-                // 1. Determine body publisher (handle null bodies safely)
                 HttpRequest.BodyPublisher bodyPublisher = (body == null)
                         ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(body);
 
-                // 2. Build request using .method() instead of .DELETE()
                 HttpRequest httpRequest = HttpRequest.newBuilder()
                         .uri(URI.create(url))
                         .header("Authorization", "Bearer " + token)
                         .header("Content-Type", "application/json")
-                        .method("DELETE", bodyPublisher) // Required to pass a body in Java 11+ HttpClient
+                        .method("DELETE", bodyPublisher)
                         .build();
 
                 HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());

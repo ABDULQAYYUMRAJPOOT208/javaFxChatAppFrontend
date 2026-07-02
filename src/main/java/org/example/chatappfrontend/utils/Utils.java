@@ -62,7 +62,6 @@ public class Utils {
                 String key = String.valueOf(keyValues[i]);
                 Object value = keyValues[i + 1];
 
-                // Add value dynamically based on its data type
                 if (value instanceof Number) {
                     jsonNode.put(key, (Double) ((Number) value).doubleValue());
                 } else if (value instanceof Boolean) {

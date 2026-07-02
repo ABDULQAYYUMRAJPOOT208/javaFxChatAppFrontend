@@ -1,7 +1,15 @@
 package org.example.chatappfrontend;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.io.IOException;
+import java.net.URL;
+import java.util.ResourceBundle;
+
+import org.example.chatappfrontend.utils.ApiCallback;
+import org.example.chatappfrontend.utils.MakeApiCall;
+import org.example.chatappfrontend.utils.Utils;
+import static org.example.chatappfrontend.utils.Utils.extractJsonInt;
+import static org.example.chatappfrontend.utils.Utils.extractJsonString;
+
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -14,17 +22,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
-
-import org.example.chatappfrontend.utils.ApiCallback;
-import org.example.chatappfrontend.utils.MakeApiCall;
-import org.example.chatappfrontend.utils.Utils;
-
-import java.io.IOException;
-import java.net.URL;
-import java.util.ResourceBundle;
-
-import static org.example.chatappfrontend.utils.Utils.extractJsonInt;
-import static org.example.chatappfrontend.utils.Utils.extractJsonString;
 
 public class SignInController implements Initializable {
     @FXML
@@ -67,12 +64,10 @@ public class SignInController implements Initializable {
                     try {
                         System.out.println("Raw Response: " + response);
 
-                        // 1. Parse JSON fields manually
                         String token   = extractJsonString(response, "token");
                         String message = extractJsonString(response, "message");
                         int    id      = extractJsonInt(response, "id");
 
-                        // 2. Validate Token Presence
                         if (token == null || token.isEmpty()) {
                             Platform.runLater(() ->
                                     Utils.showAlert("Error", "Authentication Failed", "User not Found")
@@ -80,23 +75,16 @@ public class SignInController implements Initializable {
                             return;
                         }
 
-                        // 3. Keep the token for your application context if needed
-                        // org.example.chatappfrontend.utils.UserSession.startSession(id, token);
-
-                        // 4. Safely transition scenes on the UI thread
                         Platform.runLater(() -> {
                             try {
-                                // Extract current active window stage from a UI node
                                 Stage currentStage = (Stage) emailTxt.getScene().getWindow();
 
-                                // FIX: Instantiate the loader explicitly to get the controller
                                 FXMLLoader loader = new FXMLLoader(getClass().getResource("main-window.fxml"));
                                 Parent mainRoot = loader.load();
 
-                                // FIX: Extract the controller directly from the loader
                                 MainWindowController mainWindowController = loader.getController();
 
-                                // PASS DATA: Pass the parsed values to your controller
+                                Main.sendAuthMessage(id);
                                 mainWindowController.initData(id, token, message);
 
                                 Scene mainScene = new Scene(mainRoot);
