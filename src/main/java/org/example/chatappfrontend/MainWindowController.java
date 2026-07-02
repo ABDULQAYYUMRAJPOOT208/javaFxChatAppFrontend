@@ -18,6 +18,7 @@ import javafx.scene.shape.SVGPath;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.net.URL;
 import java.util.*;
 import org.example.chatappfrontend.utils.ApiCallback;
@@ -426,14 +427,13 @@ public class MainWindowController implements Initializable {
         messageInput.clear();
 
         final String msgText = text;
-        String url = "http://localhost:8080/messages/send";
-        String body = "{\"conversationId\":" + activeContact.conversationId + ",\"content\":\"" + text.replace("\"", "\\\"") + "\"}";
-
-        try {
-            MakeApiCall.post(url, body, new ApiCallback() {
-                @Override
-                public void onSuccess(String response) {
-                    Platform.runLater(() -> {
+//        String url = "http://localhost:8080/messages/send";
+        String body = "{" +
+                "\"senderId\":" + userId + "," +
+                "\"conversationId\":" + activeContact.conversationId + ",\"content\":\"" + text.replace("\"", "\\\"") + "\"}";
+        try(PrintWriter out = new PrintWriter(Main.socket.getOutputStream())) {
+            out.println(body);
+            Platform.runLater(() -> {
                         ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
                         activeContact.lastMessage = msgText;
                         activeContact.typing = false;
@@ -442,16 +442,33 @@ public class MainWindowController implements Initializable {
                         messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
                         Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
                     });
-                }
-
-                @Override
-                public void onFailure(Throwable t) {
-                    System.err.println("Failed to send message: " + t.getMessage());
-                }
-            }, userToken);
-        } catch (Exception e) {
-            e.printStackTrace();
+        }catch (IOException ioException)
+        {
+            Utils.showAlert("Error", "Socket Error", "Could not send message");
         }
+//        try {
+//            MakeApiCall.post(url, body, new ApiCallback() {
+//                @Override
+//                public void onSuccess(String response) {
+//                    Platform.runLater(() -> {
+//                        ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
+//                        activeContact.lastMessage = msgText;
+//                        activeContact.typing = false;
+//                        chatListView.refresh();
+//
+//                        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
+//                        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+//                    });
+//                }
+//
+//                @Override
+//                public void onFailure(Throwable t) {
+//                    System.err.println("Failed to send message: " + t.getMessage());
+//                }
+//            }, userToken);
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
     }
 
     private class ChatCell extends ListCell<ChatContact> {
