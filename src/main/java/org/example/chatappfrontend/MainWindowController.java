@@ -20,11 +20,15 @@ import javafx.stage.Stage;
 import java.io.IOException;
 import java.net.URL;
 import java.util.*;
+import org.example.chatappfrontend.utils.ApiCallback;
+import org.example.chatappfrontend.utils.MakeApiCall;
+import org.example.chatappfrontend.utils.Utils;
 
 public class MainWindowController implements Initializable {
 
     private int userId;
     private String userToken;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
     @FXML private ImageView myAvatarView;
     @FXML private TextField searchField;
     @FXML private Button allChatsBtn;
@@ -45,6 +49,7 @@ public class MainWindowController implements Initializable {
     private ChatContact activeContact;
 
     public static class ChatContact {
+        int conversationId;
         String name;
         String avatarPath;
         String lastMessage;
@@ -54,9 +59,11 @@ public class MainWindowController implements Initializable {
         String lastTime;
         String status; 
         boolean isGroup;
+        int friendId;
 
-        public ChatContact(String name, String avatarPath, String lastMessage, boolean typing, 
-                           int unreadCount, boolean pinned, String lastTime, String status, boolean isGroup) {
+        public ChatContact(int conversationId, String name, String avatarPath, String lastMessage, boolean typing, 
+                           int unreadCount, boolean pinned, String lastTime, String status, boolean isGroup, int friendId) {
+            this.conversationId = conversationId;
             this.name = name;
             this.avatarPath = avatarPath;
             this.lastMessage = lastMessage;
@@ -66,6 +73,7 @@ public class MainWindowController implements Initializable {
             this.lastTime = lastTime;
             this.status = status;
             this.isGroup = isGroup;
+            this.friendId = friendId;
         }
     }
 
@@ -98,25 +106,22 @@ public class MainWindowController implements Initializable {
 
     public void initData(String token) {
         this.userToken = token;
+        loadRealConversations();
     }
     public void initData(Integer id, String token, String message) {
         this.userId = id;
         this.userToken = token;
 
         System.out.println("Main window loaded for user ID: " + id);
+        loadRealConversations();
     }
 
     @Override
     public void initialize(URL url, ResourceBundle resourceBundle) {
         setupUserAvatar();
-        initializeMockData();
         setupListViews();
         setupFilters();
 
-        if (!allContacts.isEmpty()) {
-            chatListView.getSelectionModel().select(0);
-            selectContact(allContacts.getFirst());
-        }
         chatListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 selectContact(newVal);
@@ -145,10 +150,10 @@ public class MainWindowController implements Initializable {
     }
 
     private void initializeMockData() {
-        allContacts.add(new ChatContact("Figma Teams", "/org/example/chatappfrontend/images/figma_teams_avatar.png", "Typing......", true, 2, true, "9:30 am", "Typing...", true));
-        allContacts.add(new ChatContact("Darshan Zalavadiya", "/org/example/chatappfrontend/images/darshan_avatar.png", "Good", false, 0, false, "10:15 am", "Online", false));
-        allContacts.add(new ChatContact("School App Client", "/org/example/chatappfrontend/images/school_app_avatar.png", "Good Work", false, 0, false, "Yesterday", "Offline", false));
-        allContacts.add(new ChatContact("UI/UX Teams", "/org/example/chatappfrontend/images/uiux_teams_avatar.png", "I have done my work 👍", false, 0, false, "Last Week", "Online", true));
+        allContacts.add(new ChatContact(1, "Figma Teams", "/org/example/chatappfrontend/images/figma_teams_avatar.png", "Typing......", true, 2, true, "9:30 am", "Typing...", true, 10));
+        allContacts.add(new ChatContact(2, "Darshan Zalavadiya", "/org/example/chatappfrontend/images/darshan_avatar.png", "Good", false, 0, false, "10:15 am", "Online", false, 11));
+        allContacts.add(new ChatContact(3, "School App Client", "/org/example/chatappfrontend/images/school_app_avatar.png", "Good Work", false, 0, false, "Yesterday", "Offline", false, 12));
+        allContacts.add(new ChatContact(4, "UI/UX Teams", "/org/example/chatappfrontend/images/uiux_teams_avatar.png", "I have done my work 👍", false, 0, false, "Last Week", "Online", true, 13));
         List<ChatMessage> figmaHistory = new ArrayList<>();
         figmaHistory.add(new ChatMessage("Hi teams, please review the latest updates.", false, "9:00 am"));
         figmaHistory.add(new ChatMessage("Reviewing right now.", true, "9:10 am"));
@@ -236,6 +241,120 @@ public class MainWindowController implements Initializable {
         activeBtn.setStyle("-fx-background-color: #ffffff; -fx-text-fill: #121212;");
     }
 
+    private void loadRealConversations() {
+        String url = "http://localhost:8080/conversations/all";
+        try {
+            MakeApiCall.get(url, userToken, new ApiCallback() {
+                @Override
+                public void onSuccess(String response) {
+                    Platform.runLater(() -> {
+                        try {
+                            List<org.example.chatappfrontend.dto.ConversationDto> dtos = 
+                                objectMapper.readValue(response, new com.fasterxml.jackson.core.type.TypeReference<List<org.example.chatappfrontend.dto.ConversationDto>>() {});
+                            
+                            allContacts.clear();
+                            for (org.example.chatappfrontend.dto.ConversationDto dto : dtos) {
+                                String name = dto.getConversationType().equals("private") ? dto.getFriendUsername() : dto.getConversationName();
+                                String lastMsg = dto.getLastMessageContent() != null ? dto.getLastMessageContent() : "";
+                                String lastTime = dto.getLastMessageTimestamp() != null ? formatTimestamp(dto.getLastMessageTimestamp()) : "";
+                                boolean isGroup = dto.getConversationType().equals("group");
+                                
+                                String avatarPath = isGroup ? "/org/example/chatappfrontend/images/friends_group_avatar.png" 
+                                                            : "/org/example/chatappfrontend/images/darshan_avatar.png";
+                                
+                                allContacts.add(new ChatContact(
+                                    dto.getConversationId(),
+                                    name,
+                                    avatarPath,
+                                    lastMsg,
+                                    false,
+                                    dto.getUnreadCount(),
+                                    false,
+                                    lastTime,
+                                    "Online",
+                                    isGroup,
+                                    dto.getFriendId()
+                                ));
+                            }
+
+                            if (!allContacts.isEmpty()) {
+                                chatListView.getSelectionModel().select(0);
+                                selectContact(allContacts.getFirst());
+                            }
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                        }
+                    });
+                }
+
+                @Override
+                public void onFailure(Throwable t) {
+                    System.err.println("Failed to load conversations: " + t.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void loadMessages(int conversationId, String avatarPath) {
+        String url = "http://localhost:8080/conversations/messages?conversationId=" + conversationId;
+        try {
+            MakeApiCall.get(url, userToken, new ApiCallback() {
+                @Override
+                public void onSuccess(String response) {
+                    Platform.runLater(() -> {
+                        try {
+                            List<org.example.chatappfrontend.dto.MessageDto> messageDtos = 
+                                objectMapper.readValue(response, new com.fasterxml.jackson.core.type.TypeReference<List<org.example.chatappfrontend.dto.MessageDto>>() {});
+                            
+                            messageContainer.getChildren().clear();
+
+                            HBox dateBadgeRow = new HBox();
+                            dateBadgeRow.getStyleClass().add("date-badge-container");
+                            Label dateBadge = new Label("Chat Started");
+                            dateBadge.getStyleClass().add("date-badge");
+                            dateBadgeRow.getChildren().add(dateBadge);
+                            messageContainer.getChildren().add(dateBadgeRow);
+
+                            for (org.example.chatappfrontend.dto.MessageDto msg : messageDtos) {
+                                boolean sentByMe = msg.getSenderId() == userId;
+                                ChatMessage chatMsg = new ChatMessage(msg.getContent(), sentByMe, formatTimestamp(msg.getTimestamp()));
+                                messageContainer.getChildren().add(createMessageRow(chatMsg, avatarPath));
+                            }
+                            
+                            Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                        }
+                    });
+                }
+
+                @Override
+                public void onFailure(Throwable t) {
+                    System.err.println("Failed to load messages: " + t.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private String formatTimestamp(String tsStr) {
+        try {
+            if (tsStr != null && tsStr.contains(" ")) {
+                String timePart = tsStr.split(" ")[1];
+                if (timePart.contains(":")) {
+                    String[] parts = timePart.split(":");
+                    return parts[0] + ":" + parts[1];
+                }
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+        return tsStr != null ? tsStr : "";
+    }
+
     private void selectContact(ChatContact contact) {
         this.activeContact = contact;
 
@@ -243,14 +362,6 @@ public class MainWindowController implements Initializable {
         chatListView.refresh();
 
         headerNameLabel.setText(contact.name);
-//        headerStatusLabel.setText(contact.status);
-//        if (contact.status.equals("Online")) {
-//            headerStatusLabel.setStyle("-fx-text-fill: #00e676;");
-//        } else if (contact.status.equals("Offline")) {
-//            headerStatusLabel.setStyle("-fx-text-fill: #8e8e8e;");
-//        } else {
-//            headerStatusLabel.setStyle("-fx-text-fill: #00e676; -fx-font-weight: bold;");
-//        }
 
         try {
             Image headerAvatar = new Image(getClass().getResourceAsStream(contact.avatarPath));
@@ -262,19 +373,7 @@ public class MainWindowController implements Initializable {
         }
 
         messageContainer.getChildren().clear();
-
-        HBox dateBadgeRow = new HBox();
-        dateBadgeRow.getStyleClass().add("date-badge-container");
-        Label dateBadge = new Label("Today, 9:30 am");
-        dateBadge.getStyleClass().add("date-badge");
-        dateBadgeRow.getChildren().add(dateBadge);
-        messageContainer.getChildren().add(dateBadgeRow);
-
-        List<ChatMessage> history = chatHistories.computeIfAbsent(contact.name, k -> new ArrayList<>());
-        for (ChatMessage msg : history) {
-            messageContainer.getChildren().add(createMessageRow(msg, contact.avatarPath));
-        }
-        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+        loadMessages(contact.conversationId, contact.avatarPath);
     }
 
     private HBox createMessageRow(ChatMessage msg, String avatarPath) {
@@ -326,17 +425,33 @@ public class MainWindowController implements Initializable {
         text = text.trim();
         messageInput.clear();
 
-        ChatMessage newMsg = new ChatMessage(text, true, "Now");
-        
-        List<ChatMessage> history = chatHistories.computeIfAbsent(activeContact.name, k -> new ArrayList<>());
-        history.add(newMsg);
+        final String msgText = text;
+        String url = "http://localhost:8080/messages/send";
+        String body = "{\"conversationId\":" + activeContact.conversationId + ",\"content\":\"" + text.replace("\"", "\\\"") + "\"}";
 
-        activeContact.lastMessage = text;
-        activeContact.typing = false;
-        chatListView.refresh();
+        try {
+            MakeApiCall.post(url, body, new ApiCallback() {
+                @Override
+                public void onSuccess(String response) {
+                    Platform.runLater(() -> {
+                        ChatMessage newMsg = new ChatMessage(msgText, true, "Now");
+                        activeContact.lastMessage = msgText;
+                        activeContact.typing = false;
+                        chatListView.refresh();
 
-        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
-        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+                        messageContainer.getChildren().add(createMessageRow(newMsg, activeContact.avatarPath));
+                        Platform.runLater(() -> chatScrollPane.setVvalue(1.0));
+                    });
+                }
+
+                @Override
+                public void onFailure(Throwable t) {
+                    System.err.println("Failed to send message: " + t.getMessage());
+                }
+            }, userToken);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private class ChatCell extends ListCell<ChatContact> {

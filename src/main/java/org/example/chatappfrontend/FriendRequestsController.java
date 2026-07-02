@@ -32,24 +32,35 @@ import java.util.TimerTask;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-
 public class FriendRequestsController implements Initializable {
 
     // ── FXML Nodes ──────────────────────────────────────────────────────────
-    @FXML private ImageView  myAvatarView;
-    @FXML private TextField  searchField;
-    @FXML private Button     receivedTab;
-    @FXML private Button     sentTab;
-    @FXML private ListView<FriendRequest> friendListView;
+    @FXML
+    private ImageView myAvatarView;
+    @FXML
+    private TextField searchField;
+    @FXML
+    private Button receivedTab;
+    @FXML
+    private Button sentTab;
+    @FXML
+    private ListView<FriendRequest> friendListView;
 
-    @FXML private Label  rightPanelTitle;
-    @FXML private TextField addFriendField;
-    @FXML private Button    sendRequestBtn;
-    @FXML private Label     addFriendStatusLabel;
-    @FXML private VBox      incomingDetailBox;
-    @FXML private VBox      sentDetailBox;
+    @FXML
+    private Label rightPanelTitle;
+    @FXML
+    private TextField addFriendField;
+    @FXML
+    private Button sendRequestBtn;
+    @FXML
+    private Label addFriendStatusLabel;
+    @FXML
+    private VBox incomingDetailBox;
+    @FXML
+    private VBox sentDetailBox;
     /** Results container for the user search (injected from FXML) */
-    @FXML private VBox      userSearchResults;
+    @FXML
+    private VBox userSearchResults;
 
     private String token;
 
@@ -58,35 +69,36 @@ public class FriendRequestsController implements Initializable {
     private Timer debounceTimer;
     private static final long DEBOUNCE_MS = 500;
 
-    public void initData(String token)
-    {
-        this.token  = token;
+    public void initData(String token) {
+        this.token = token;
         loadMockData();
     }
+
     // ── Data Models ─────────────────────────────────────────────────────────
     public static class FriendRequest {
-        public final int    id;
+        public final int id;
         public final String name;
         public final String email;
-        public final String avatarColor;   // fallback colour for initials avatar
-        public final boolean incoming;     // true = received, false = sent
+        public final String avatarColor; // fallback colour for initials avatar
+        public final boolean incoming; // true = received, false = sent
 
         public FriendRequest(int id, String name, String email,
-                             String avatarColor, boolean incoming) {
-            this.id          = id;
-            this.name        = name;
-            this.email       = email;
+                String avatarColor, boolean incoming) {
+            this.id = id;
+            this.name = name;
+            this.email = email;
             this.avatarColor = avatarColor;
-            this.incoming    = incoming;
+            this.incoming = incoming;
         }
 
         /** Initials for the avatar bubble */
         public String initials() {
-            if (name == null || name.isBlank()) return "?";
+            if (name == null || name.isBlank())
+                return "?";
             String[] parts = name.trim().split("\\s+");
             return parts.length >= 2
                     ? String.valueOf(parts[0].charAt(0)).toUpperCase()
-                      + String.valueOf(parts[1].charAt(0)).toUpperCase()
+                            + String.valueOf(parts[1].charAt(0)).toUpperCase()
                     : String.valueOf(parts[0].charAt(0)).toUpperCase();
         }
     }
@@ -99,7 +111,7 @@ public class FriendRequestsController implements Initializable {
     public void initialize(URL location, ResourceBundle resources) {
         setupAvatar();
         setupListView();
-        // loadMockData();        // replace with real API call when ready
+        // loadMockData(); // replace with real API call when ready
         showReceived();
 
         // Live filter for the received/sent list in the middle panel
@@ -107,14 +119,18 @@ public class FriendRequestsController implements Initializable {
 
         // Debounced user search in the right panel
         addFriendField.textProperty().addListener((obs, old, now) -> {
-            if (debounceTimer != null) debounceTimer.cancel();
+            if (debounceTimer != null)
+                debounceTimer.cancel();
             if (now == null || now.isBlank()) {
                 Platform.runLater(() -> userSearchResults.getChildren().clear());
                 return;
             }
             debounceTimer = new Timer(true);
             debounceTimer.schedule(new TimerTask() {
-                @Override public void run() { searchUsers(now.trim()); }
+                @Override
+                public void run() {
+                    searchUsers(now.trim());
+                }
             }, DEBOUNCE_MS);
         });
     }
@@ -147,19 +163,19 @@ public class FriendRequestsController implements Initializable {
                     Platform.runLater(() -> {
                         try {
                             List<RequestDto> requestDtos = objectMapper.readValue(
-                                response, new TypeReference<List<RequestDto>>() {});
+                                    response, new TypeReference<List<RequestDto>>() {
+                                    });
                             allRequests.clear(); // Clear existing mock data
                             for (RequestDto dto : requestDtos) {
                                 // Map RequestDto to FriendRequest
                                 // Using a default avatar color as it's not in RequestDto
                                 String avatarColor = "#CCCCCC"; // You might want to generate this dynamically
                                 allRequests.add(new FriendRequest(
-                                    dto.getId(),
-                                    Objects.requireNonNullElse(dto.getUsername(), ""), // Handle null username
-                                    Objects.requireNonNullElse(dto.getEmail(), ""),    // Handle null email
-                                    avatarColor,
-                                    dto.isIncoming()
-                                ));
+                                        dto.getId(),
+                                        Objects.requireNonNullElse(dto.getUsername(), ""), // Handle null username
+                                        Objects.requireNonNullElse(dto.getEmail(), ""), // Handle null email
+                                        avatarColor,
+                                        dto.isIncoming()));
                             }
                             applyFilter(searchField.getText()); // Refresh the view
                             refreshDetailPanels(); // Refresh detail panels
@@ -181,11 +197,12 @@ public class FriendRequestsController implements Initializable {
         }
         // Remove the hardcoded mock data as it will now come from the API
         // allRequests.addAll(
-        //     new FriendRequest(1, "Sarah Johnson",  "sarah@example.com",  "#7c4dff", true),
-        //     new FriendRequest(2, "Marcus Lee",     "marcus@example.com", "#00b0ff", true),
-        //     new FriendRequest(3, "Priya Sharma",   "priya@example.com",  "#ff6d00", true),
-        //     new FriendRequest(4, "Carlos Mendez",  "carlos@example.com", "#00e676", false),
-        //     new FriendRequest(5, "Aisha Patel",    "aisha@example.com",  "#e040fb", false)
+        // new FriendRequest(1, "Sarah Johnson", "sarah@example.com", "#7c4dff", true),
+        // new FriendRequest(2, "Marcus Lee", "marcus@example.com", "#00b0ff", true),
+        // new FriendRequest(3, "Priya Sharma", "priya@example.com", "#ff6d00", true),
+        // new FriendRequest(4, "Carlos Mendez", "carlos@example.com", "#00e676",
+        // false),
+        // new FriendRequest(5, "Aisha Patel", "aisha@example.com", "#e040fb", false)
         // );
     }
 
@@ -216,7 +233,8 @@ public class FriendRequestsController implements Initializable {
     private void applyFilter(String query) {
         ObservableList<FriendRequest> filtered = FXCollections.observableArrayList();
         for (FriendRequest r : allRequests) {
-            if (r.incoming != showingReceived) continue;
+            if (r.incoming != showingReceived)
+                continue;
             if (query == null || query.isBlank()
                     || r.name.toLowerCase().contains(query.toLowerCase())
                     || r.email.toLowerCase().contains(query.toLowerCase())) {
@@ -255,14 +273,18 @@ public class FriendRequestsController implements Initializable {
         VBox info = new VBox(3);
         info.getStyleClass().add("cell-text-container");
         HBox.setHgrow(info, Priority.ALWAYS);
-        Label name  = new Label(r.name);  name.getStyleClass().add("fr-user-name");
-        Label email = new Label(r.email); email.getStyleClass().add("fr-user-sub");
+        Label name = new Label(r.name);
+        name.getStyleClass().add("fr-user-name");
+        Label email = new Label(r.email);
+        email.getStyleClass().add("fr-user-sub");
         info.getChildren().addAll(name, email);
 
         HBox actions = new HBox(8);
         actions.setStyle("-fx-alignment: center-right;");
-        Button accept  = new Button("Accept");  accept.getStyleClass().add("fr-accept-btn");
-        Button decline = new Button("Decline"); decline.getStyleClass().add("fr-decline-btn");
+        Button accept = new Button("Accept");
+        accept.getStyleClass().add("fr-accept-btn");
+        Button decline = new Button("Decline");
+        decline.getStyleClass().add("fr-decline-btn");
 
         accept.setOnAction(e -> handleAccept(r, card));
         decline.setOnAction(e -> handleDecline(r, card));
@@ -282,14 +304,18 @@ public class FriendRequestsController implements Initializable {
         VBox info = new VBox(3);
         info.getStyleClass().add("cell-text-container");
         HBox.setHgrow(info, Priority.ALWAYS);
-        Label name  = new Label(r.name);  name.getStyleClass().add("fr-user-name");
-        Label email = new Label(r.email); email.getStyleClass().add("fr-user-sub");
+        Label name = new Label(r.name);
+        name.getStyleClass().add("fr-user-name");
+        Label email = new Label(r.email);
+        email.getStyleClass().add("fr-user-sub");
         info.getChildren().addAll(name, email);
 
         HBox actions = new HBox(8);
         actions.setStyle("-fx-alignment: center-right;");
-        Label pending = new Label("⏳ Pending"); pending.getStyleClass().add("fr-pending-badge");
-        Button cancel = new Button("Cancel");    cancel.getStyleClass().add("fr-decline-btn");
+        Label pending = new Label("⏳ Pending");
+        pending.getStyleClass().add("fr-pending-badge");
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("fr-decline-btn");
 
         cancel.setOnAction(e -> handleCancel(r, card));
 
@@ -305,18 +331,17 @@ public class FriendRequestsController implements Initializable {
         return av;
     }
 
-    // ── Action handlers ───────────────────────────────────────────────────────
-    // ── Debounced search for users ────────────────────────────────────────────
     private void searchUsers(String query) {
         String url = "http://localhost:8080/users/get-not-friends-yet?query="
-                   + java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8);
+                + java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8);
         try {
             MakeApiCall.get(url, token, new ApiCallback() {
                 @Override
                 public void onSuccess(String response) {
                     try {
                         List<UserResult> users = objectMapper.readValue(
-                            response, new TypeReference<List<UserResult>>() {});
+                                response, new TypeReference<List<UserResult>>() {
+                                });
                         Platform.runLater(() -> {
                             userSearchResults.getChildren().clear();
                             if (users.isEmpty()) {
@@ -333,6 +358,7 @@ public class FriendRequestsController implements Initializable {
                         Platform.runLater(() -> setStatus("Parse error: " + e.getMessage(), "#ff5252"));
                     }
                 }
+
                 @Override
                 public void onFailure(Throwable t) {
                     Platform.runLater(() -> setStatus("Search failed: " + t.getMessage(), "#ff5252"));
@@ -356,7 +382,8 @@ public class FriendRequestsController implements Initializable {
 
         // Avatar initials
         String initials = (u.username != null && !u.username.isBlank())
-            ? String.valueOf(u.username.charAt(0)).toUpperCase() : "?";
+                ? String.valueOf(u.username.charAt(0)).toUpperCase()
+                : "?";
         Label avatar = new Label(initials);
         avatar.getStyleClass().add("fr-avatar-circle");
         avatar.setStyle("-fx-background-color: #7c4dff;");
@@ -365,8 +392,10 @@ public class FriendRequestsController implements Initializable {
         VBox info = new VBox(3);
         info.getStyleClass().add("cell-text-container");
         HBox.setHgrow(info, Priority.ALWAYS);
-        Label name  = new Label(u.username); name.getStyleClass().add("fr-user-name");
-        Label email = new Label(u.email);    email.getStyleClass().add("fr-user-sub");
+        Label name = new Label(u.username);
+        name.getStyleClass().add("fr-user-name");
+        Label email = new Label(u.email);
+        email.getStyleClass().add("fr-user-sub");
         info.getChildren().addAll(name, email);
 
         // Send Request button
@@ -377,13 +406,16 @@ public class FriendRequestsController implements Initializable {
             String url = "http://localhost:8080/request/send/" + u.id;
             try {
                 MakeApiCall.post(url, null, new ApiCallback() {
-                    @Override public void onSuccess(String r) {
+                    @Override
+                    public void onSuccess(String r) {
                         Platform.runLater(() -> {
                             sendBtn.setText("✓ Sent");
                             sendBtn.setStyle("-fx-background-color: #1a3a2a; -fx-text-fill: #00e676;");
                         });
                     }
-                    @Override public void onFailure(Throwable t) {
+
+                    @Override
+                    public void onFailure(Throwable t) {
                         Platform.runLater(() -> {
                             sendBtn.setDisable(false);
                             setStatus("Failed: " + t.getMessage(), "#ff5252");
@@ -403,7 +435,7 @@ public class FriendRequestsController implements Initializable {
     @FXML
     public void handleSendRequest(ActionEvent event) {
         String target = addFriendField.getText().trim();
-//        String tar = userSearchResults.getChildren().getFirst()
+        // String tar = userSearchResults.getChildren().getFirst()
         if (target.isBlank()) {
             setStatus("Please enter a username or email.", "#ff5252");
             return;
@@ -413,7 +445,7 @@ public class FriendRequestsController implements Initializable {
         setStatus("Sending request...", "#8e8e8e");
 
         // ── Replace the URL / body with your real endpoint ──
-        String url  = "http://localhost:8080/request/send";
+        String url = "http://localhost:8080/request/send";
         String body = "{\"receiverId\":\"" + target + "\"}";
 
         MakeApiCall.post(url, body, new ApiCallback() {
@@ -437,7 +469,7 @@ public class FriendRequestsController implements Initializable {
     }
 
     private void handleAccept(FriendRequest r, HBox card) {
-        String url  = "http://localhost:8080/friends/accept/" + r.id;
+        String url = "http://localhost:8080/request/accept/" + r.id;
         String body = "{}";
 
         MakeApiCall.post(url, body, new ApiCallback() {
@@ -454,14 +486,13 @@ public class FriendRequestsController implements Initializable {
 
             @Override
             public void onFailure(Throwable t) {
-                Platform.runLater(() ->
-                        Utils.showAlert("Error", "Accept Failed", t.getMessage()));
+                Platform.runLater(() -> Utils.showAlert("Error", "Accept Failed", t.getMessage()));
             }
-        });
+        }, token);
     }
 
     private void handleDecline(FriendRequest r, HBox card) {
-        String url  = "http://localhost:8080/friends/decline/" + r.id;
+        String url = "http://localhost:8080/friends/decline/" + r.id;
         String body = "{}";
 
         MakeApiCall.post(url, body, new ApiCallback() {
@@ -476,37 +507,33 @@ public class FriendRequestsController implements Initializable {
 
             @Override
             public void onFailure(Throwable t) {
-                Platform.runLater(() ->
-                        Utils.showAlert("Error", "Decline Failed", t.getMessage()));
+                Platform.runLater(() -> Utils.showAlert("Error", "Decline Failed", t.getMessage()));
             }
         });
     }
 
     private void handleCancel(FriendRequest r, HBox card) {
-        String url  = "http://localhost:8080/request/cancel/" + r.id;
+        String url = "http://localhost:8080/request/cancel/" + r.id;
         String body = "{}";
 
         try {
 
-        MakeApiCall.delete(url, token, new ApiCallback() {
-            @Override
-            public void onSuccess(String response) {
-                Platform.runLater(() -> {
-                    allRequests.remove(r);
-                    refreshDetailPanels();
-                    applyFilter(searchField.getText());
-                });
-            }
+            MakeApiCall.delete(url, token, new ApiCallback() {
+                @Override
+                public void onSuccess(String response) {
+                    Platform.runLater(() -> {
+                        allRequests.remove(r);
+                        refreshDetailPanels();
+                        applyFilter(searchField.getText());
+                    });
+                }
 
-            @Override
-            public void onFailure(Throwable t) {
-                Platform.runLater(() ->
-                        Utils.showAlert("Error", "Cancel Failed", t.getMessage()));
-            }
-        });
-        }
-        catch (Exception e)
-        {
+                @Override
+                public void onFailure(Throwable t) {
+                    Platform.runLater(() -> Utils.showAlert("Error", "Cancel Failed", t.getMessage()));
+                }
+            });
+        } catch (Exception e) {
             System.err.println("Error: " + e.getMessage());
         }
     }
@@ -521,7 +548,7 @@ public class FriendRequestsController implements Initializable {
             MainWindowController mainWindowController = fxmlLoader.getController(); // Get the controller after loading
 
             // Now you can safely call initData
-            mainWindowController.initData( token);
+            mainWindowController.initData(token);
 
             stage.setScene(new Scene(root));
             stage.centerOnScreen();
@@ -539,12 +566,12 @@ public class FriendRequestsController implements Initializable {
 
     // ── ListView Cell ─────────────────────────────────────────────────────────
     private class FriendRequestCell extends ListCell<FriendRequest> {
-        private final HBox  container = new HBox(10);
-        private final Label avatar    = new Label();
-        private final VBox  info      = new VBox(3);
+        private final HBox container = new HBox(10);
+        private final Label avatar = new Label();
+        private final VBox info = new VBox(3);
         private final Label nameLabel = new Label();
-        private final Label subLabel  = new Label();
-        private final Label badge     = new Label();
+        private final Label subLabel = new Label();
+        private final Label badge = new Label();
 
         public FriendRequestCell() {
             container.getStyleClass().add("cell-container");
@@ -552,8 +579,10 @@ public class FriendRequestsController implements Initializable {
             subLabel.getStyleClass().add("cell-msg");
 
             avatar.getStyleClass().add("fr-avatar-circle");
-            avatar.setMinWidth(38); avatar.setMaxWidth(38);
-            avatar.setMinHeight(38); avatar.setMaxHeight(38);
+            avatar.setMinWidth(38);
+            avatar.setMaxWidth(38);
+            avatar.setMinHeight(38);
+            avatar.setMaxHeight(38);
 
             info.getStyleClass().add("cell-text-container");
             info.getChildren().addAll(nameLabel, subLabel);
